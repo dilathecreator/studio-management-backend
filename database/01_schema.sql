@@ -75,10 +75,10 @@ GRANT INSERT, DELETE ON studio.enrollments TO studio_backend;
 GRANT INSERT, UPDATE ON studio.membership_dues TO studio_backend;
 GRANT USAGE, SELECT ON SEQUENCE studio.sessions_id_seq, studio.members_id_seq TO studio_backend;
 -- Ekleme ve silme işlemleri için izinler
-GRANT INSERT, DELETE ON studio.rooms, studio.trainers TO studio_backend;
+GRANT INSERT, DELETE ON studio.rooms, studio.trainers, studio.lesson_types TO studio_backend;
 GRANT DELETE ON studio.sessions, studio.members, studio.membership_dues TO studio_backend;
 GRANT INSERT, DELETE ON studio.devices, studio.finance_entries TO studio_backend;
-GRANT USAGE, SELECT ON SEQUENCE studio.rooms_id_seq, studio.trainers_id_seq,
+GRANT USAGE, SELECT ON SEQUENCE studio.rooms_id_seq, studio.trainers_id_seq, studio.lesson_types_id_seq,
     studio.devices_id_seq, studio.finance_entries_id_seq TO studio_backend;
 
 DO $$

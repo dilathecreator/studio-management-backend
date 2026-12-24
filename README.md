@@ -147,6 +147,41 @@ henüz kaydedilmediyse GET, aylık tutarı öneri olarak `isPaid:false` ve
 `isRecorded:false` ile döndürür. Dönem PUT işlemi tutarı ve ödeme durumunu
 kaydeder. Sonraki aylık ücret değişiklikleri kayıtlı dönemleri değiştirmez.
 
+### Sonradan eklenen uç noktalar (silme, ekleme, cihaz, gelir-gider, giriş)
+
+| UI ekranı | HTTP metodu / route | Kural |
+|---|---|---|
+| Üye silme | DELETE `/api/members/deleteMember/{id}` | Üyenin ders ve ödeme kayıtları da silinir |
+| Oturum silme | DELETE `/api/sessions/deleteSession/{id}` | — |
+| Eğitmen ekleme / silme | POST `/api/trainers/createTrainer`, DELETE `/api/trainers/deleteTrainer/{id}` | Dersi olan eğitmen silinemez |
+| Salon ekleme / silme | POST `/api/rooms/createRoom`, DELETE `/api/rooms/deleteRoom/{id}` | İçinde ders veya cihaz olan salon silinemez |
+| Dersler sayfası | POST `/api/lesson-types/createLessonType`, DELETE `/api/lesson-types/deleteLessonType/{id}` | Aynı adla iki ders olmaz; oturumu olan ders silinemez; üyelerin o derse kaydı dersle birlikte silinir |
+| Salon cihazları | GET `/api/devices/getDevices?roomId=1`, POST `/api/devices/createDevice`, DELETE `/api/devices/deleteDevice/{id}` | Cihaz var olan bir salona bağlı olmalı |
+| Gelir-gider | GET `/api/finance/getEntries?period=2026-12`, POST `/api/finance/createEntry`, DELETE `/api/finance/deleteEntry/{id}` | Tür `income` veya `expense`; tutar sıfırdan büyük |
+| Giriş ekranı | POST `/api/auth/login` | Doğruysa 200, yanlışsa 401 |
+
+DELETE işlemleri başarılıysa gövdesiz 204 döner. Kural ihlali 400, olmayan kayıt 404'tür.
+
+| İşlem | Gönderilecek JSON |
+|---|---|
+| Eğitmen POST | `{"name":"Ayşe","hourlyFee":700}` |
+| Salon POST | `{"name":"Salon 4"}` |
+| Ders türü POST | `{"name":"Meditasyon"}` |
+| Cihaz POST | `{"name":"Hamak","roomId":3,"quantity":8}` |
+| Gelir-gider POST | `{"date":"2026-12-20","title":"Kira","kind":"expense","amount":25000}` |
+| Giriş POST | `{"username":"admin","password":"<şifre>"}` |
+
+**Giriş şifresi:** Kullanıcı adı `appsettings.json` içinde (`Auth:Username`, varsayılan `admin`).
+Şifre koda ve depoya yazılmaz; API klasöründe bir kez user-secrets'e kaydedilir:
+
+```sh
+dotnet user-secrets set "Auth:Password" "<sizin belirlediğiniz şifre>"
+```
+
+Ortam değişkeni karşılığı `Auth__Password`'dür. Şifre ayarlanmamışsa giriş isteği bunu söyleyen
+400 yanıtı verir. Bu basit bir giriş kontrolüdür: diğer API adreslerini korumaz; gerçek yetkilendirme
+için her isteğin bir token (ör. JWT) ile doğrulanması gerekir.
+
 ## React bağlantısı
 
 React arayüzü ayrı `studio-management-ui` deposundadır. Vite varsayılan adresi
@@ -214,6 +249,7 @@ JSON saat metni SQL `time` alanına çevrilir. Üye ve oturum kimliklerini DB ü
    mevcut şemayı silmeyin. İkinci dosya yalnızca sentetik veri ekler ve tekrar
    çalıştırıldığında mevcut kayıtları ezmez. Tarihler ilk seed gününe göredir.
    Şema daha önce yedi tabloyla kurulduysa yalnızca `database/03_devices_finance.sql` çalıştırın.
+   Şema dersler sayfasından önce kurulduysa ayrıca `database/04_lesson_types.sql` çalıştırın.
 2. `studio_backend` için özel bir yönetici oturumunda güçlü bir parola atayın:
    `ALTER ROLE studio_backend PASSWORD '<yalnızca sizin belirlediğiniz parola>';`.
    Gerçek parolayı proje dosyasına veya paylaşılacak SQL'e kaydetmeyin.

@@ -28,6 +28,7 @@ public class MockStudioRepository : IStudioRepository
     private int nextSessionId = 5;
     private int nextMemberId = 13;
     private int nextRoomId = 4;
+    private int nextLessonTypeId = 4;
     private int nextTrainerId = 5;
     private int nextDeviceId = 6;
     private int nextFinanceEntryId = 4;
@@ -71,7 +72,24 @@ public class MockStudioRepository : IStudioRepository
         }
     }
     public void DeleteRoom(int id) { lock (gate) rooms.RemoveAll(x => x.Id == id); }
-    public IReadOnlyList<LessonType> GetLessonTypes() => lessonTypes.ToArray();
+    public IReadOnlyList<LessonType> GetLessonTypes() { lock (gate) return lessonTypes.ToArray(); }
+    public LessonType AddLessonType(string name)
+    {
+        lock (gate)
+        {
+            var lessonType = new LessonType(nextLessonTypeId++, name);
+            lessonTypes.Add(lessonType);
+            return lessonType;
+        }
+    }
+    public void DeleteLessonType(int id)
+    {
+        lock (gate)
+        {
+            enrollments.RemoveAll(x => x.LessonTypeId == id);
+            lessonTypes.RemoveAll(x => x.Id == id);
+        }
+    }
     public IReadOnlyList<Trainer> GetTrainers() { lock (gate) return trainers.ToArray(); }
     public Trainer? GetTrainer(int id) { lock (gate) return trainers.Find(x => x.Id == id); }
     public Trainer AddTrainer(string name, decimal hourlyFee)

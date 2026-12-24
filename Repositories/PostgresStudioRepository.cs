@@ -38,8 +38,23 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     public void UpdateTrainer(Trainer trainer) => Update("UPDATE studio.trainers SET hourly_fee = @fee WHERE id = @id",
         ("fee", trainer.HourlyFee), ("id", trainer.Id));
     public void DeleteTrainer(int id) => Update("DELETE FROM studio.trainers WHERE id = @id", ("id", id));
-    public IReadOnlyList<LessonType> GetLessonTypes() => Query("SELECT id, name FROM studio.lesson_types ORDER BY id",
-        row => new LessonType(row.GetInt32(0), row.GetString(1)));
+    public IReadOnlyList<LessonType> GetLessonTypes() => Query("SELECT id, name FROM studio.lesson_types ORDER BY id", ReadLessonType);
+    public LessonType AddLessonType(string name) => Query("INSERT INTO studio.lesson_types (name) VALUES (@name) RETURNING id, name",
+        ReadLessonType, ("name", name)).Single();
+
+    // Üyelerin bu derse kayıtları ve dersin kendisi tek işlemde silinir: ya ikisi de silinir ya hiçbiri.
+    public void DeleteLessonType(int id)
+    {
+        using var connection = dataSource.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var enrollments = new NpgsqlCommand("DELETE FROM studio.enrollments WHERE lesson_type_id = @id", connection, transaction);
+        enrollments.Parameters.AddWithValue("id", id);
+        enrollments.ExecuteNonQuery();
+        using var lessonType = new NpgsqlCommand("DELETE FROM studio.lesson_types WHERE id = @id", connection, transaction);
+        lessonType.Parameters.AddWithValue("id", id);
+        if (lessonType.ExecuteNonQuery() == 0) throw new KeyNotFoundException("Ders türü bulunamadı.");
+        transaction.Commit();
+    }
 
     // Salonlardaki cihazlar
     public IReadOnlyList<Device> GetDevices(int? roomId = null) => roomId.HasValue
@@ -180,6 +195,7 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         foreach (var parameter in parameters) command.Parameters.AddWithValue(parameter.Name, parameter.Value);
         return command;
     }
+    private static LessonType ReadLessonType(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1));
     private static Room ReadRoom(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1));
     private static Device ReadDevice(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1), row.GetInt32(2), row.GetInt32(3));
     private static FinanceEntry ReadFinanceEntry(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetFieldValue<DateOnly>(1),

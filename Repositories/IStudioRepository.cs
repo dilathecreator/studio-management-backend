@@ -16,6 +16,9 @@ public interface IStudioRepository
     void UpdateTrainer(Trainer trainer);
     void DeleteTrainer(int id);
     IReadOnlyList<LessonType> GetLessonTypes();
+    LessonType AddLessonType(string name);
+    // Ders türüyle birlikte üyelerin o derse kayıtları da silinir.
+    void DeleteLessonType(int id);
 
     // Salonlardaki cihazlar
     IReadOnlyList<Device> GetDevices(int? roomId = null);
