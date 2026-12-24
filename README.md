@@ -1,3 +1,147 @@
+# Aura Yoga Studio · Backend API (.NET 10)
+
+**Hazırlayan:** Dila Atak · **Dersler:** BPR219 Yazılım Mimarisi, BPR215 İnternet Programcılığı I · İzmir Tınaztepe Üniversitesi
+
+Yoga stüdyosu yönetim panelinin backend'i. Hocamızın **Studio Management API** başlangıç projesinin üzerine geliştirildi. Veriler **Supabase (PostgreSQL)** içinde kalıcı olarak saklanır. React paneli verilere yalnızca bu API üzerinden ulaşır.
+
+- **Panel (frontend) reposu:** https://github.com/dilathecreator/studio-management-starter
+- **Başlangıç reposu (hocanın):** https://github.com/goncakoprulu/studio-management-api
+- Hocanın orijinal README'si bu dosyanın sonunda, **"Başlangıç projesinin README'si"** başlığı altında değiştirilmeden duruyor.
+
+---
+
+## Mimari
+
+```
+React paneli ──HTTP/JSON──▶ Controller ──▶ Service ──▶ IStudioRepository ──▶ PostgresStudioRepository ──▶ Supabase
+ (localhost:5173)           isteği alır    iş kuralı    veri sözleşmesi      (veya MockStudioRepository: bellek)
+                            HTTP kodu      doğrulama
+```
+
+| Katman | Görevi | Örnek (oturumu olan salonu silme) |
+|---|---|---|
+| **Controller** | Adresi karşılar, servisi çağırır, HTTP cevabını döndürür | `RoomsController.Delete` → `NoContent()` (204) |
+| **Service** | İş kuralını uygular, doğrular | `RoomService.Delete`: oturum veya cihaz varsa `ValidationException` |
+| **Repository** | Sadece veriyi okur ve yazar | `PostgresStudioRepository.DeleteRoom`: `DELETE FROM studio.rooms …` |
+| **ApiExceptionFilter** | Hatayı HTTP koduna çevirir | `ValidationException` → **400**, `KeyNotFoundException` → **404** |
+
+- **Bellek / PostgreSQL:** Servisler hangi deponun çalıştığını bilmez. `Program.cs`, `Storage:Provider` ayarına göre `MockStudioRepository` (bellek, yeniden başlayınca sıfırlanır) ya da `PostgresStudioRepository` (Supabase, kalıcı) verir. Her yeni özellik iki depoya da yazıldı.
+- **HTTP kodları:** 200 (okuma, güncelleme) · 201 (oluşturma, `Location` başlığıyla) · 204 (silme) · 400 (geçersiz giriş, kural ihlali) · 401 (hatalı şifre) · 404 (kayıt yok) · 503 (veritabanına ulaşılamadı)
+
+---
+
+## Kurulum
+
+**Gerekenler:** .NET 10 SDK. Kalıcı veri için bir Supabase projesi.
+
+### 1. Bellek modunda hızlı başlangıç
+
+```bash
+dotnet run --launch-profile http
+```
+
+Swagger: http://localhost:5050/swagger
+
+### 2. Supabase'e bağlama (kalıcı veri)
+
+**a)** Supabase → **SQL Editor**'de, `postgres` rolüyle sırayla çalıştırın:
+
+| Durum | Çalıştırılacak dosyalar |
+|---|---|
+| Yeni (boş) proje | `database/01_schema.sql` → `database/02_seed.sql` |
+| Şema daha önce hocanın 7 tablolu sürümüyle kurulduysa | `03_devices_finance.sql` → `04_lesson_types.sql` → `05_edit_permissions.sql` → `06_reports_bookings.sql` |
+
+> SQL Editor "RLS" uyarısı verirse **Run without RLS** seçin. Dosyalar RLS'yi kendileri açar ve sadece `studio_backend` rolüne izin verir.
+
+**b)** API rolüne şifre verin (şifreyi dosyalara yazmayın):
+
+```sql
+ALTER ROLE studio_backend PASSWORD '<güçlü şifre>';
+```
+
+**c)** Supabase → **Connect** → **Session pooler**'dan host ve portu alın. Bağlantıyı **user-secrets**'e kaydedin. Bu dosya proje klasörünün dışında durur ve GitHub'a gitmez:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:StudioDatabase" "Host=<host>;Port=5432;Database=postgres;Username=studio_backend.<project-ref>;Password=<şifre>;SSL Mode=VerifyFull;Root Certificate=<prod-ca-2021.crt yolu>;Timeout=15"
+```
+
+**d)** Panelin giriş şifresini belirleyin (kullanıcı adı `appsettings.json`'da: `admin`):
+
+```bash
+dotnet user-secrets set "Auth:Password" "<giriş şifresi>"
+```
+
+**e)** Başlatın:
+
+```bash
+Storage__Provider=Postgres dotnet run --launch-profile http
+```
+
+**f) Kalıcılık kontrolü:** Swagger'dan `POST /api/members/createMember` ile üye ekleyin. Kaydı Supabase'de `studio.members` tablosunda görün. API'yi kapatıp açın, `GET /api/members/getMembers` ile kaydın hâlâ durduğunu doğrulayın.
+
+---
+
+## Veritabanı (studio şeması, 10 tablo)
+
+| Tablo | İlişki | Not |
+|---|---|---|
+| `rooms`, `trainers`, `lesson_types`, `members` | — | Temel tanımlar |
+| `sessions` | → rooms, trainers, lesson_types | Ders programı |
+| `enrollments` | → members, lesson_types | Üyenin ders türü kaydı (hazır gelen) |
+| `session_bookings` ⭐ | → sessions, members | Üye–oturum kaydı (eklendi) |
+| `membership_dues` | → members | Aylık aidat; ⭐ `paid_at` ödeme günü eklendi |
+| `devices` ⭐ | → rooms | Salon cihazları |
+| `finance_entries` ⭐ | — | Kira, fatura, ürün satışı gibi diğer gelir-gider kayıtları |
+
+`REFERENCES` ilişkileri veritabanı seviyesinde de koruma sağlar. Örneğin içinde oturum olan bir salon, kod hata yapsa bile silinemez. Tablolara yalnızca `studio_backend` rolü erişir (RLS). `anon`, `authenticated` ve `service_role` rollerinin erişimi kapalıdır.
+
+---
+
+## Eklediğim backend özellikleri
+
+| Özellik | Adresler | İş kuralı (Service) |
+|---|---|---|
+| Üye silme | `DELETE /api/members/deleteMember/{id}` | Silme **id** ile yapılır: aynı adlı iki üyeden sadece seçilen silinir. Ders, oturum ve aidat kayıtları aynı transaction'da silinir. |
+| Salon ekle / düzenle / sil | `POST createRoom`, `PUT updateRoom/{id}`, `DELETE deleteRoom/{id}` | İçinde oturum veya cihaz olan salon silinemez: *"Önce dersleri silin veya başka salona taşıyın."* |
+| Eğitmen ekle / düzenle / sil | `POST createTrainer`, `PUT updateTrainer/{id}`, `DELETE deleteTrainer/{id}` | Dersi olan eğitmen silinemez |
+| Ders türü ekle / düzenle / sil | `POST createLessonType`, `PUT updateLessonType/{id}`, `DELETE deleteLessonType/{id}` | Aynı adla iki ders olmaz. Oturumu olan ders silinemez. Üyelerin o derse kaydı dersle birlikte silinir. |
+| Oturum silme | `DELETE /api/sessions/deleteSession/{id}` | Oturumun üye kayıtları da silinir |
+| Üye–oturum kayıtları | `GET getSessionMembers/{id}`, `POST addSessionMember/{id}`, `DELETE removeSessionMember/{id}/{memberId}`, `GET getMemberSessions/{memberId}` | Aynı üye bir oturuma iki kez kaydolamaz. **Kaydı kaldırmak üyeyi ve oturumu silmez.** |
+| Aidat geçmişi ve silme | `GET getMemberDues/{id}`, `DELETE deleteMemberDue/{id}/{period}`, `GET getDues?period=`, `POST createMonthlyDues?period=` | Hatalı aidat kaydı silinir, üye ve diğer aylar etkilenmez. Toplu oluşturma var olan kayıtlara dokunmaz. Ödenince `paid_at` = bugün, geri alınınca boş. |
+| **Finans raporu** | `GET /api/reports/getFinanceReport?period=2026-12&weekStart=2026-12-21` | Bkz. aşağıdaki "Rapor yöntemi" |
+| Salon cihazları | `GET getDevices`, `POST createDevice`, `PUT updateDevice/{id}`, `DELETE deleteDevice/{id}` | Cihaz var olan bir salona bağlı olmalı, adet 1-1000 |
+| Gelir-gider kayıtları | `GET getEntries?period=`, `POST createEntry`, `PUT updateEntry/{id}`, `DELETE deleteEntry/{id}` | Tür `income` veya `expense`, tutar sıfırdan büyük |
+| Giriş | `POST /api/auth/login` | Şifre user-secrets'te. Doğruysa 200, yanlışsa 401. (Basit giriş kontrolüdür, diğer adresleri korumaz.) |
+
+### Rapor yöntemi (performans)
+
+- **Aylık tahsilat ve bekleyen aidat ayrı hesaplanır** ve sadece **gerçek aidat kayıtları** sayılır. Örnek: biri ödenmiş, biri bekleyen iki 1.000 TL aidat → tahsilat 1.000 TL, bekleyen 1.000 TL.
+- **Haftalık tahsilat:** Ödeme günü (`paid_at`) seçilen hafta içinde olan aidatlar (hafta pazartesi başlar).
+- **Eğitmen gideri:** O aydaki oturum sayısı × eğitmenin saatlik ücreti (her oturum 1 saat).
+- **Performans:** Toplamlar kayıtlar C#'a çekilip tek tek toplanmadan, **veritabanında tek sorguyla** hesaplanır (`SUM … FILTER`, `COUNT`, `GROUP BY`). Örnek: `PostgresStudioRepository.GetDueTotals`. Aidat listesi de tek istekte döner (`getDues`). Panel eskiden üye başına ayrı istek atıyordu (12 üye = 13 istek). `paid_at` sütununda kısmi indeks var.
+
+### Değiştirilen ve eklenen dosyalar (hocanın başlangıç projesine göre)
+
+| | Dosyalar |
+|---|---|
+| **Eklenen (19)** | `Controllers/` AuthController, DevicesController, FinanceController, ReportsController · `Services/` AuthService, DeviceService, FinanceService, ReportService · `Models/` Device, FinanceEntry, SessionBooking, ReportTotals · `DTOs/` AuthDtos, FinanceDtos, ReportDtos · `database/` 03_devices_finance, 04_lesson_types, 05_edit_permissions, 06_reports_bookings |
+| **Değiştirilen (24)** | `Controllers/` ApiExceptionFilter (401), LessonTypesController, MembersController, RoomsController, SessionsController, TrainersController · `Services/` InputRules, LessonTypeService, MemberService, MembershipFeeService, RoomService, SessionService, TrainerService · `Repositories/` IStudioRepository, MockStudioRepository, PostgresStudioRepository · `DTOs/` CatalogDtos, MemberDtos, SessionDtos · `Models/` MembershipDue (`PaidAt`) · `Program.cs` (yeni servisler, CORS'a DELETE) · `appsettings.json` (`Auth:Username`) · `database/` 01_schema, 02_seed |
+| **Hazır gelen** | Proje yapısı, katmanlar, `StudioClock`, Swagger, CORS, ProblemDetails, bellek ve PostgreSQL depoları, üye / oturum / ders kaydı / aidat / eğitmen ücreti uç noktaları, Render demo ayarları |
+
+### Test
+
+Her uç nokta bellek modunda ve PostgreSQL 16'da (sınırlı yetkili `studio_backend` rolüyle, Türkçe sistem ayarıyla) denendi, sonuçlar iki modda aynı. Göç betikleri, hocanın 7 tablolu şemasıyla kurulmuş bir veritabanında da denendi.
+
+### Git akışı ve yapay zekâ desteği
+
+- Geliştirme `developer` dalında yapılır, **developer → main** pull request ile birleştirilir. Önceki özellikler `dersler-ve-giris` ve `duzenleme` dallarında geliştirilip PR ile birleştirildi.
+- Tasarım, kod ve test için yapay zekâ (Claude) desteği aldım. Bu yüzden bazı commit'lerin yazarı "Claude" görünüyor. Hocamızın yönergesindeki gibi önce mevcut akışı inceledik, değişiklikleri mevcut mimariyi koruyarak ekledik. Kodu ve testlerini sunumda açıklayabilirim.
+
+---
+---
+
+# Başlangıç projesinin README'si (hocanın orijinal metni, değiştirilmedi)
+
 # StudioManagement — Yazılım Mimarisi
 
 İzmir Tınaztepe Üniversitesi için hazır, controller tabanlı .NET 10 Web API.
@@ -147,42 +291,6 @@ henüz kaydedilmediyse GET, aylık tutarı öneri olarak `isPaid:false` ve
 `isRecorded:false` ile döndürür. Dönem PUT işlemi tutarı ve ödeme durumunu
 kaydeder. Sonraki aylık ücret değişiklikleri kayıtlı dönemleri değiştirmez.
 
-### Sonradan eklenen uç noktalar (silme, ekleme, cihaz, gelir-gider, giriş)
-
-| UI ekranı | HTTP metodu / route | Kural |
-|---|---|---|
-| Üye silme | DELETE `/api/members/deleteMember/{id}` | Üyenin ders ve ödeme kayıtları da silinir |
-| Oturum silme | DELETE `/api/sessions/deleteSession/{id}` | — |
-| Eğitmen ekleme / silme | POST `/api/trainers/createTrainer`, DELETE `/api/trainers/deleteTrainer/{id}` | Dersi olan eğitmen silinemez |
-| Salon ekleme / silme | POST `/api/rooms/createRoom`, DELETE `/api/rooms/deleteRoom/{id}` | İçinde ders veya cihaz olan salon silinemez |
-| Dersler sayfası | POST `/api/lesson-types/createLessonType`, DELETE `/api/lesson-types/deleteLessonType/{id}` | Aynı adla iki ders olmaz; oturumu olan ders silinemez; üyelerin o derse kaydı dersle birlikte silinir |
-| Salon cihazları | GET `/api/devices/getDevices?roomId=1`, POST `/api/devices/createDevice`, DELETE `/api/devices/deleteDevice/{id}` | Cihaz var olan bir salona bağlı olmalı |
-| Gelir-gider | GET `/api/finance/getEntries?period=2026-12`, POST `/api/finance/createEntry`, DELETE `/api/finance/deleteEntry/{id}` | Tür `income` veya `expense`; tutar sıfırdan büyük |
-| Giriş ekranı | POST `/api/auth/login` | Doğruysa 200, yanlışsa 401 |
-| Düzenleme | PUT `/api/lesson-types/updateLessonType/{id}`, `/api/rooms/updateRoom/{id}`, `/api/trainers/updateTrainer/{id}`, `/api/devices/updateDevice/{id}`, `/api/finance/updateEntry/{id}` | Ekleme ile aynı kurallar; ders adı yine benzersiz olmalı |
-
-DELETE işlemleri başarılıysa gövdesiz 204 döner. Kural ihlali 400, olmayan kayıt 404'tür.
-
-| İşlem | Gönderilecek JSON |
-|---|---|
-| Eğitmen POST | `{"name":"Ayşe","hourlyFee":700}` |
-| Salon POST | `{"name":"Salon 4"}` |
-| Ders türü POST | `{"name":"Meditasyon"}` |
-| Cihaz POST | `{"name":"Hamak","roomId":3,"quantity":8}` |
-| Gelir-gider POST | `{"date":"2026-12-20","title":"Kira","kind":"expense","amount":25000}` |
-| Giriş POST | `{"username":"admin","password":"<şifre>"}` |
-
-**Giriş şifresi:** Kullanıcı adı `appsettings.json` içinde (`Auth:Username`, varsayılan `admin`).
-Şifre koda ve depoya yazılmaz; API klasöründe bir kez user-secrets'e kaydedilir:
-
-```sh
-dotnet user-secrets set "Auth:Password" "<sizin belirlediğiniz şifre>"
-```
-
-Ortam değişkeni karşılığı `Auth__Password`'dür. Şifre ayarlanmamışsa giriş isteği bunu söyleyen
-400 yanıtı verir. Bu basit bir giriş kontrolüdür: diğer API adreslerini korumaz; gerçek yetkilendirme
-için her isteğin bir token (ör. JWT) ile doğrulanması gerekir.
-
 ## React bağlantısı
 
 React arayüzü ayrı `studio-management-ui` deposundadır. Vite varsayılan adresi
@@ -236,8 +344,6 @@ C# modellerinden türetilmiştir; daha önce var olan bir Supabase şeması vars
 | Member | `members(id, name, monthly_fee)` |
 | Enrollment | `enrollments(member_id, lesson_type_id)` |
 | MembershipDue | `membership_dues(member_id, period, amount, is_paid)` |
-| Device | `devices(id, name, room_id, quantity)` |
-| FinanceEntry | `finance_entries(id, entry_date, title, kind, amount)` |
 
 DTO'daki `lesson`, `room`, `trainer` ilgili kimliklerden okunur; `currency`
 servisin `TRY` değeridir, `isRecorded` dönem kaydının varlığından hesaplanır.
@@ -245,13 +351,10 @@ JSON saat metni SQL `time` alanına çevrilir. Üye ve oturum kimliklerini DB ü
 
 1. Ayrılmış boş bir Supabase ders projesinde **SQL Editor** açın; yönetici
    (`postgres`) rolüyle önce `database/01_schema.sql`, sonra `database/02_seed.sql`
-   içeriğini çalıştırın. İlk dosya `studio` şemasını, dokuz tabloyu, ilişkileri,
+   içeriğini çalıştırın. İlk dosya `studio` şemasını, yedi tabloyu, ilişkileri,
    RLS ve `studio_backend` rolünü oluşturur. İsimler zaten varsa hata verir;
    mevcut şemayı silmeyin. İkinci dosya yalnızca sentetik veri ekler ve tekrar
    çalıştırıldığında mevcut kayıtları ezmez. Tarihler ilk seed gününe göredir.
-   Şema daha önce yedi tabloyla kurulduysa yalnızca `database/03_devices_finance.sql` çalıştırın.
-   Şema dersler sayfasından önce kurulduysa ayrıca `database/04_lesson_types.sql` çalıştırın.
-   Şema düzenleme özelliğinden önce kurulduysa ayrıca `database/05_edit_permissions.sql` çalıştırın.
 2. `studio_backend` için özel bir yönetici oturumunda güçlü bir parola atayın:
    `ALTER ROLE studio_backend PASSWORD '<yalnızca sizin belirlediğiniz parola>';`.
    Gerçek parolayı proje dosyasına veya paylaşılacak SQL'e kaydetmeyin.
