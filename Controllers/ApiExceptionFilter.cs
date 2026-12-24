@@ -5,7 +5,7 @@ using Npgsql;
 
 namespace StudioManagement.Controllers;
 
-// Geçersiz giriş, bulunamayan kayıt ve veritabanı hatasını farklı HTTP durumlarıyla döndürür.
+// Geçersiz giriş, hatalı şifre, bulunamayan kayıt ve veritabanı hatasını farklı HTTP durumlarıyla döndürür.
 public class ApiExceptionFilter : IExceptionFilter
 {
     public void OnException(ExceptionContext context)
@@ -14,6 +14,7 @@ public class ApiExceptionFilter : IExceptionFilter
         {
             ValidationException => StatusCodes.Status400BadRequest,
             KeyNotFoundException => StatusCodes.Status404NotFound,
+            UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
             NpgsqlException => StatusCodes.Status503ServiceUnavailable,
             _ => 0
         };
@@ -22,7 +23,7 @@ public class ApiExceptionFilter : IExceptionFilter
         context.Result = new ObjectResult(new ProblemDetails
         {
             Status = status,
-            Title = status switch { 400 => "Giriş geçersiz.", 404 => "Kayıt bulunamadı.", _ => "Veritabanı işlemi tamamlanamadı." },
+            Title = status switch { 400 => "Giriş geçersiz.", 401 => "Giriş başarısız.", 404 => "Kayıt bulunamadı.", _ => "Veritabanı işlemi tamamlanamadı." },
             Detail = status == 503 ? "Backend veritabanı bağlantısını ve şemasını kontrol edin." : context.Exception.Message
         }) { StatusCode = status };
         context.ExceptionHandled = true;

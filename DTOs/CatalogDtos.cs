@@ -48,3 +48,11 @@ public class DeviceRequest
     [Range(1, 1000, ErrorMessage = "Adet 1 ile 1000 arasında olmalıdır.")]
     public int Quantity { get; set; }
 }
+
+// Yeni ders türü eklerken gönderilen alan.
+public class LessonTypeRequest
+{
+    [Required(ErrorMessage = "Ders adı zorunludur.")]
+    [StringLength(100, MinimumLength = 2, ErrorMessage = "Ders adı 2-100 karakter olmalıdır.")]
+    public string Name { get; set; } = "";
+}
