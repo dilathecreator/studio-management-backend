@@ -45,4 +45,32 @@ public class SessionsController(SessionService service) : ControllerBase
         service.Delete(id);
         return NoContent();
     }
+
+    // ---- Üye–oturum kayıtları
+    [HttpGet("getSessionMembers/{id:int}")]
+    public ActionResult<IReadOnlyList<LookupDto>> GetSessionMembers(int id)
+    {
+        return Ok(service.GetSessionMembers(id));
+    }
+
+    // Gövde: {"memberId": 5}
+    [HttpPost("addSessionMember/{id:int}")]
+    public ActionResult<IReadOnlyList<LookupDto>> AddSessionMember(int id, SessionMemberRequest request)
+    {
+        return Ok(service.AddSessionMember(id, request));
+    }
+
+    // Yalnızca kaydı kaldırır; üye ve oturum silinmez.
+    [HttpDelete("removeSessionMember/{id:int}/{memberId:int}")]
+    public IActionResult RemoveSessionMember(int id, int memberId)
+    {
+        service.RemoveSessionMember(id, memberId);
+        return NoContent();
+    }
+
+    [HttpGet("getMemberSessions/{memberId:int}")]
+    public ActionResult<IReadOnlyList<SessionDto>> GetMemberSessions(int memberId)
+    {
+        return Ok(service.GetMemberSessions(memberId));
+    }
 }

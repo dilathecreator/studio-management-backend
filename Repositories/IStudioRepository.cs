@@ -33,7 +33,14 @@ public interface IStudioRepository
     Session? GetSession(int id);
     Session AddSession(Session session);
     void UpdateSession(Session session);
+    // Oturumla birlikte o oturuma yapılmış üye kayıtları da silinir.
     void DeleteSession(int id);
+
+    // Üye–oturum kayıtları
+    IReadOnlyList<SessionBooking> GetSessionBookings(int sessionId);
+    IReadOnlyList<SessionBooking> GetMemberBookings(int memberId);
+    void AddSessionBooking(SessionBooking booking);
+    void DeleteSessionBooking(int sessionId, int memberId);
 
     // Üye ve aylık aidat tutarı
     IReadOnlyList<Member> GetMembers();
@@ -41,7 +48,7 @@ public interface IStudioRepository
     Member AddMember(string name);
     void UpdateMemberName(int id, string name);
     void UpdateMonthlyFee(int id, decimal amount);
-    // Üyeyle birlikte ders kayıtları ve ödeme kayıtları da silinir.
+    // Üyeyle birlikte ders kayıtları, oturum kayıtları ve ödeme kayıtları da silinir.
     void DeleteMember(int id);
 
     // Üye ders kayıtları
@@ -50,7 +57,15 @@ public interface IStudioRepository
 
     // Aylık ödeme kayıtları
     MembershipDue? GetDue(int memberId, string period);
+    IReadOnlyList<MembershipDue> GetDues(string period);
+    IReadOnlyList<MembershipDue> GetMemberDues(int memberId);
     void SaveDue(MembershipDue due);
+    void DeleteDue(int memberId, string period);
+
+    // Rapor toplamları (veritabanında hesaplanır)
+    DueTotals GetDueTotals(string period);
+    PaymentTotals GetPaymentsBetween(DateOnly from, DateOnly to);
+    IReadOnlyList<TrainerCost> GetTrainerCosts(DateOnly from, DateOnly to);
 
     // Aidat ve eğitmen ücreti dışındaki gelir-gider kayıtları
     IReadOnlyList<FinanceEntry> GetFinanceEntries(string? period = null);

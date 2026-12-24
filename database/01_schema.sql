@@ -46,7 +46,15 @@ CREATE TABLE studio.membership_dues (
     period text NOT NULL CHECK (period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND left(period, 4) <> '0000'),
     amount numeric NOT NULL CHECK (amount BETWEEN 0 AND 1000000 AND amount = round(amount, 2)),
     is_paid boolean NOT NULL,
+    paid_at date CHECK (paid_at IS NULL OR is_paid),  -- ödeme günü; ödenmemiş aidatta boş kalır
     PRIMARY KEY (member_id, period)
+);
+CREATE INDEX membership_dues_paid_at_idx ON studio.membership_dues(paid_at) WHERE is_paid;
+-- Üye–oturum kaydı: bir üyenin belirli bir oturuma katılımı. Kaydı silmek üyeyi ve oturumu silmez.
+CREATE TABLE studio.session_bookings (
+    session_id integer NOT NULL REFERENCES studio.sessions(id),
+    member_id integer NOT NULL REFERENCES studio.members(id),
+    PRIMARY KEY (session_id, member_id)
 );
 -- Salonlardaki cihazlar. İçinde cihaz olan salon silinemez (REFERENCES bunu veritabanında da korur).
 CREATE TABLE studio.devices (
@@ -77,6 +85,7 @@ GRANT USAGE, SELECT ON SEQUENCE studio.sessions_id_seq, studio.members_id_seq TO
 -- Ekleme ve silme işlemleri için izinler
 GRANT INSERT, DELETE ON studio.rooms, studio.trainers, studio.lesson_types TO studio_backend;
 GRANT DELETE ON studio.sessions, studio.members, studio.membership_dues TO studio_backend;
+GRANT INSERT, DELETE ON studio.session_bookings TO studio_backend;
 GRANT INSERT, DELETE ON studio.devices, studio.finance_entries TO studio_backend;
 -- Düzenleme (güncelleme) izinleri: yalnızca değiştirilebilen sütunlar
 GRANT UPDATE (name) ON studio.rooms, studio.lesson_types TO studio_backend;
@@ -88,7 +97,7 @@ GRANT USAGE, SELECT ON SEQUENCE studio.rooms_id_seq, studio.trainers_id_seq, stu
 DO $$
 DECLARE table_name text; api_role text;
 BEGIN
-    FOREACH table_name IN ARRAY ARRAY['rooms','trainers','lesson_types','sessions','members','enrollments','membership_dues','devices','finance_entries'] LOOP
+    FOREACH table_name IN ARRAY ARRAY['rooms','trainers','lesson_types','sessions','members','enrollments','membership_dues','devices','finance_entries','session_bookings'] LOOP
         EXECUTE format('ALTER TABLE studio.%I ENABLE ROW LEVEL SECURITY', table_name);
         EXECUTE format('ALTER TABLE studio.%I FORCE ROW LEVEL SECURITY', table_name);
         EXECUTE format('CREATE POLICY backend_access ON studio.%I FOR ALL TO studio_backend USING (true) WITH CHECK (true)', table_name);

@@ -37,3 +37,10 @@ public class SessionRequest
     [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir eğitmen kimliği girin.")]
     public int TrainerId { get; set; }
 }
+
+// Bir oturuma üye kaydı eklerken gönderilen alan.
+public class SessionMemberRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir üye kimliği girin.")]
+    public int MemberId { get; set; }
+}

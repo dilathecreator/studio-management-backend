@@ -25,6 +25,7 @@ public class MockStudioRepository : IStudioRepository
         new(5, "Yoga bloğu", 3, 15)
     ];
     private readonly List<FinanceEntry> financeEntries;
+    private readonly List<SessionBooking> bookings = [new(1, 1), new(1, 2), new(1, 4), new(2, 3), new(2, 5), new(3, 6)];
     private int nextSessionId = 5;
     private int nextMemberId = 13;
     private int nextRoomId = 4;
@@ -49,7 +50,7 @@ public class MockStudioRepository : IStudioRepository
             new(4, today.AddDays(-1), new TimeOnly(16, 0), 1, 1, 4)
         ];
         var period = today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        dues = [new(1, period, 1800, true), new(2, period, 1800, false)];
+        dues = [new(1, period, 1800, true, today), new(2, period, 1800, false)];
         var monthStart = new DateOnly(today.Year, today.Month, 1);
         financeEntries = [
             new(1, monthStart, "Salon kirası", "expense", 25000),
@@ -151,7 +152,29 @@ public class MockStudioRepository : IStudioRepository
     {
         lock (gate) sessions[sessions.FindIndex(x => x.Id == session.Id)] = session;
     }
-    public void DeleteSession(int id) { lock (gate) sessions.RemoveAll(x => x.Id == id); }
+    public void DeleteSession(int id)
+    {
+        lock (gate)
+        {
+            bookings.RemoveAll(x => x.SessionId == id);
+            sessions.RemoveAll(x => x.Id == id);
+        }
+    }
+
+    // Üye–oturum kayıtları
+    public IReadOnlyList<SessionBooking> GetSessionBookings(int sessionId)
+    {
+        lock (gate) return bookings.Where(x => x.SessionId == sessionId).OrderBy(x => x.MemberId).ToArray();
+    }
+    public IReadOnlyList<SessionBooking> GetMemberBookings(int memberId)
+    {
+        lock (gate) return bookings.Where(x => x.MemberId == memberId).ToArray();
+    }
+    public void AddSessionBooking(SessionBooking booking) { lock (gate) bookings.Add(booking); }
+    public void DeleteSessionBooking(int sessionId, int memberId)
+    {
+        lock (gate) bookings.RemoveAll(x => x.SessionId == sessionId && x.MemberId == memberId);
+    }
 
     // Üye ve aylık aidat tutarı
     public IReadOnlyList<Member> GetMembers() { lock (gate) return members.ToArray(); }
@@ -186,6 +209,7 @@ public class MockStudioRepository : IStudioRepository
         lock (gate)
         {
             enrollments.RemoveAll(x => x.MemberId == id);
+            bookings.RemoveAll(x => x.MemberId == id);
             dues.RemoveAll(x => x.MemberId == id);
             members.RemoveAll(x => x.Id == id);
         }
@@ -210,6 +234,46 @@ public class MockStudioRepository : IStudioRepository
     {
         lock (gate) return dues.Find(x => x.MemberId == memberId && x.Period == period);
     }
+    public IReadOnlyList<MembershipDue> GetDues(string period)
+    {
+        lock (gate) return dues.Where(x => x.Period == period).OrderBy(x => x.MemberId).ToArray();
+    }
+    public IReadOnlyList<MembershipDue> GetMemberDues(int memberId)
+    {
+        lock (gate) return dues.Where(x => x.MemberId == memberId).OrderByDescending(x => x.Period).ToArray();
+    }
+    public void DeleteDue(int memberId, string period)
+    {
+        lock (gate) dues.RemoveAll(x => x.MemberId == memberId && x.Period == period);
+    }
+
+    // Rapor toplamları: PostgreSQL'de SUM/COUNT ile yapılan hesabın bellekteki karşılığı.
+    public DueTotals GetDueTotals(string period)
+    {
+        lock (gate)
+        {
+            var list = dues.Where(x => x.Period == period).ToArray();
+            return new DueTotals(
+                list.Where(x => x.IsPaid).Sum(x => x.Amount), list.Where(x => !x.IsPaid).Sum(x => x.Amount),
+                list.Count(x => x.IsPaid), list.Count(x => !x.IsPaid));
+        }
+    }
+    public PaymentTotals GetPaymentsBetween(DateOnly from, DateOnly to)
+    {
+        lock (gate)
+        {
+            var paid = dues.Where(x => x.IsPaid && x.PaidAt >= from && x.PaidAt <= to).ToArray();
+            return new PaymentTotals(paid.Sum(x => x.Amount), paid.Length);
+        }
+    }
+    public IReadOnlyList<TrainerCost> GetTrainerCosts(DateOnly from, DateOnly to)
+    {
+        var inRange = GetSessions().Where(x => x.Date >= from && x.Date <= to).ToArray();
+        lock (gate) return trainers
+            .Select(t => { var count = inRange.Count(s => s.TrainerId == t.Id); return new TrainerCost(t.Id, t.Name, count, count * t.HourlyFee); })
+            .OrderByDescending(x => x.Total).ThenBy(x => x.TrainerId).ToArray();
+    }
+
     public void SaveDue(MembershipDue due)
     {
         lock (gate)

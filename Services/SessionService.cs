@@ -49,6 +49,46 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
         repository.DeleteSession(id);
     }
 
+    // ---- Üye–oturum kayıtları
+    public IReadOnlyList<LookupDto> GetSessionMembers(int sessionId)
+    {
+        RequireSession(sessionId);
+        var names = repository.GetMembers().ToDictionary(x => x.Id, x => x.Name);
+        return repository.GetSessionBookings(sessionId).Select(x => new LookupDto(x.MemberId, names[x.MemberId])).ToArray();
+    }
+
+    public IReadOnlyList<LookupDto> AddSessionMember(int sessionId, SessionMemberRequest request)
+    {
+        RequireSession(sessionId);
+        if (repository.GetMember(request.MemberId) is null) throw new ValidationException("Seçilen üye mevcut değil.");
+        if (repository.GetSessionBookings(sessionId).Any(x => x.MemberId == request.MemberId))
+            throw new ValidationException("Bu üye zaten bu oturuma kayıtlı.");
+        repository.AddSessionBooking(new SessionBooking(sessionId, request.MemberId));
+        return GetSessionMembers(sessionId);
+    }
+
+    // Yalnızca kayıt kaldırılır: üye ve oturum silinmez.
+    public void RemoveSessionMember(int sessionId, int memberId)
+    {
+        RequireSession(sessionId);
+        if (!repository.GetSessionBookings(sessionId).Any(x => x.MemberId == memberId))
+            throw new KeyNotFoundException("Bu üye bu oturuma kayıtlı değil.");
+        repository.DeleteSessionBooking(sessionId, memberId);
+    }
+
+    // Üyenin kayıtlı olduğu oturumlar (tarih ve saate göre).
+    public IReadOnlyList<SessionDto> GetMemberSessions(int memberId)
+    {
+        if (repository.GetMember(memberId) is null) throw new KeyNotFoundException("Üye bulunamadı.");
+        var ids = repository.GetMemberBookings(memberId).Select(x => x.SessionId).ToHashSet();
+        return repository.GetSessions().Where(x => ids.Contains(x.Id)).Select(ToDto).ToArray();
+    }
+
+    private void RequireSession(int id)
+    {
+        if (repository.GetSession(id) is null) throw new KeyNotFoundException("Oturum bulunamadı.");
+    }
+
     private Session ValidateAndMap(int id, SessionRequest request)
     {
         if (request.Date is null || request.Date == DateOnly.MinValue)
