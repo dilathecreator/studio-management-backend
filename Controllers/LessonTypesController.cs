@@ -4,7 +4,7 @@ using StudioManagement.Services;
 
 namespace StudioManagement.Controllers;
 
-// Ders türlerini listeler; ders türü ekleme ve silme isteklerini servise iletir.
+// Ders türlerini listeler; ders türü ekleme, güncelleme ve silme isteklerini servise iletir.
 [ApiController]
 [Route("api/lesson-types")]
 public class LessonTypesController(LessonTypeService service) : ControllerBase
@@ -20,6 +20,12 @@ public class LessonTypesController(LessonTypeService service) : ControllerBase
     {
         var lessonType = service.Create(request);
         return CreatedAtAction(nameof(GetLessonTypes), null, lessonType);
+    }
+
+    [HttpPut("updateLessonType/{id:int}")]
+    public ActionResult<LookupDto> Update(int id, LessonTypeRequest request)
+    {
+        return Ok(service.Update(id, request));
     }
 
     [HttpDelete("deleteLessonType/{id:int}")]

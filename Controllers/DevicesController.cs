@@ -4,7 +4,7 @@ using StudioManagement.Services;
 
 namespace StudioManagement.Controllers;
 
-// Salonlardaki cihazları listeler; cihaz ekleme ve silme isteklerini servise iletir.
+// Salonlardaki cihazları listeler; cihaz ekleme, güncelleme ve silme isteklerini servise iletir.
 [ApiController]
 [Route("api/devices")]
 public class DevicesController(DeviceService service) : ControllerBase
@@ -21,6 +21,12 @@ public class DevicesController(DeviceService service) : ControllerBase
     {
         var device = service.Create(request);
         return CreatedAtAction(nameof(GetDevices), new { roomId = device.RoomId }, device);
+    }
+
+    [HttpPut("updateDevice/{id:int}")]
+    public ActionResult<DeviceDto> Update(int id, DeviceRequest request)
+    {
+        return Ok(service.Update(id, request));
     }
 
     [HttpDelete("deleteDevice/{id:int}")]

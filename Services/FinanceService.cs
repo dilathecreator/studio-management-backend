@@ -18,15 +18,25 @@ public class FinanceService(IStudioRepository repository)
         return repository.GetFinanceEntries(period).Select(ToDto).ToArray();
     }
 
-    public FinanceEntryDto Create(FinanceEntryRequest request)
+    public FinanceEntryDto Create(FinanceEntryRequest request) => ToDto(repository.AddFinanceEntry(ValidateAndMap(0, request)));
+
+    public FinanceEntryDto Update(int id, FinanceEntryRequest request)
+    {
+        if (!repository.GetFinanceEntries().Any(x => x.Id == id)) throw new KeyNotFoundException("Kayıt bulunamadı.");
+        var entry = ValidateAndMap(id, request);
+        repository.UpdateFinanceEntry(entry);
+        return ToDto(entry);
+    }
+
+    // Ekleme ve güncelleme aynı kuralları kullanır.
+    private static FinanceEntry ValidateAndMap(int id, FinanceEntryRequest request)
     {
         if (request.Date is null) throw new ValidationException("Geçerli bir tarih girin (yyyy-MM-dd).");
         var kind = request.Kind?.Trim().ToLowerInvariant() ?? "";
         if (!Kinds.Contains(kind)) throw new ValidationException("Tür income (gelir) veya expense (gider) olmalıdır.");
         var amount = InputRules.Money(request.Amount, "Tutar");
         if (amount == 0) throw new ValidationException("Tutar sıfırdan büyük olmalıdır.");
-        var entry = new FinanceEntry(0, request.Date.Value, InputRules.Name(request.Title, "Açıklama"), kind, amount);
-        return ToDto(repository.AddFinanceEntry(entry));
+        return new FinanceEntry(id, request.Date.Value, InputRules.Name(request.Title, "Açıklama"), kind, amount);
     }
 
     public void Delete(int id)

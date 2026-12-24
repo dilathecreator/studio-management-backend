@@ -67,7 +67,7 @@ CREATE TABLE studio.finance_entries (
 REVOKE ALL ON ALL TABLES IN SCHEMA studio FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA studio FROM PUBLIC;
 GRANT SELECT ON ALL TABLES IN SCHEMA studio TO studio_backend;
-GRANT UPDATE (hourly_fee) ON studio.trainers TO studio_backend;
+GRANT UPDATE (name, hourly_fee) ON studio.trainers TO studio_backend;
 GRANT INSERT, UPDATE ON studio.sessions TO studio_backend;
 GRANT INSERT ON studio.members TO studio_backend;
 GRANT UPDATE (name, monthly_fee) ON studio.members TO studio_backend;
@@ -78,6 +78,10 @@ GRANT USAGE, SELECT ON SEQUENCE studio.sessions_id_seq, studio.members_id_seq TO
 GRANT INSERT, DELETE ON studio.rooms, studio.trainers, studio.lesson_types TO studio_backend;
 GRANT DELETE ON studio.sessions, studio.members, studio.membership_dues TO studio_backend;
 GRANT INSERT, DELETE ON studio.devices, studio.finance_entries TO studio_backend;
+-- Düzenleme (güncelleme) izinleri: yalnızca değiştirilebilen sütunlar
+GRANT UPDATE (name) ON studio.rooms, studio.lesson_types TO studio_backend;
+GRANT UPDATE (name, room_id, quantity) ON studio.devices TO studio_backend;
+GRANT UPDATE (entry_date, title, kind, amount) ON studio.finance_entries TO studio_backend;
 GRANT USAGE, SELECT ON SEQUENCE studio.rooms_id_seq, studio.trainers_id_seq, studio.lesson_types_id_seq,
     studio.devices_id_seq, studio.finance_entries_id_seq TO studio_backend;
 

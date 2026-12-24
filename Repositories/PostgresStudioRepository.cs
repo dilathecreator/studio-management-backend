@@ -27,6 +27,8 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     public IReadOnlyList<Room> GetRooms() => Query("SELECT id, name FROM studio.rooms ORDER BY id", ReadRoom);
     public Room AddRoom(string name) => Query("INSERT INTO studio.rooms (name) VALUES (@name) RETURNING id, name",
         ReadRoom, ("name", name)).Single();
+    public void UpdateRoom(Room room) => Update("UPDATE studio.rooms SET name = @name WHERE id = @id",
+        ("name", room.Name), ("id", room.Id));
     public void DeleteRoom(int id) => Update("DELETE FROM studio.rooms WHERE id = @id", ("id", id));
     public IReadOnlyList<Trainer> GetTrainers() => Query("SELECT id, name, hourly_fee FROM studio.trainers ORDER BY id", ReadTrainer);
     public Trainer? GetTrainer(int id) => Query("SELECT id, name, hourly_fee FROM studio.trainers WHERE id = @id",
@@ -35,12 +37,15 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         INSERT INTO studio.trainers (name, hourly_fee) VALUES (@name, @fee)
         RETURNING id, name, hourly_fee
         """, ReadTrainer, ("name", name), ("fee", hourlyFee)).Single();
-    public void UpdateTrainer(Trainer trainer) => Update("UPDATE studio.trainers SET hourly_fee = @fee WHERE id = @id",
-        ("fee", trainer.HourlyFee), ("id", trainer.Id));
+    public void UpdateTrainer(Trainer trainer) => Update("UPDATE studio.trainers SET name = @name, hourly_fee = @fee WHERE id = @id",
+        ("name", trainer.Name), ("fee", trainer.HourlyFee), ("id", trainer.Id));
     public void DeleteTrainer(int id) => Update("DELETE FROM studio.trainers WHERE id = @id", ("id", id));
     public IReadOnlyList<LessonType> GetLessonTypes() => Query("SELECT id, name FROM studio.lesson_types ORDER BY id", ReadLessonType);
     public LessonType AddLessonType(string name) => Query("INSERT INTO studio.lesson_types (name) VALUES (@name) RETURNING id, name",
         ReadLessonType, ("name", name)).Single();
+
+    public void UpdateLessonType(LessonType lessonType) => Update("UPDATE studio.lesson_types SET name = @name WHERE id = @id",
+        ("name", lessonType.Name), ("id", lessonType.Id));
 
     // Üyelerin bu derse kayıtları ve dersin kendisi tek işlemde silinir: ya ikisi de silinir ya hiçbiri.
     public void DeleteLessonType(int id)
@@ -65,6 +70,9 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         INSERT INTO studio.devices (name, room_id, quantity) VALUES (@name, @room, @quantity)
         RETURNING id, name, room_id, quantity
         """, ReadDevice, ("name", device.Name), ("room", device.RoomId), ("quantity", device.Quantity)).Single();
+    public void UpdateDevice(Device device) => Update(
+        "UPDATE studio.devices SET name = @name, room_id = @room, quantity = @quantity WHERE id = @id",
+        ("name", device.Name), ("room", device.RoomId), ("quantity", device.Quantity), ("id", device.Id));
     public void DeleteDevice(int id) => Update("DELETE FROM studio.devices WHERE id = @id", ("id", id));
 
     // Ders programı
@@ -174,6 +182,9 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         INSERT INTO studio.finance_entries (entry_date, title, kind, amount) VALUES (@date, @title, @kind, @amount)
         RETURNING id, entry_date, title, kind, amount
         """, ReadFinanceEntry, ("date", entry.Date), ("title", entry.Title), ("kind", entry.Kind), ("amount", entry.Amount)).Single();
+    public void UpdateFinanceEntry(FinanceEntry entry) => Update("""
+        UPDATE studio.finance_entries SET entry_date = @date, title = @title, kind = @kind, amount = @amount WHERE id = @id
+        """, ("date", entry.Date), ("title", entry.Title), ("kind", entry.Kind), ("amount", entry.Amount), ("id", entry.Id));
     public void DeleteFinanceEntry(int id) => Update("DELETE FROM studio.finance_entries WHERE id = @id", ("id", id));
 
     private List<T> Query<T>(string sql, Func<NpgsqlDataReader, T> map, params (string Name, object Value)[] parameters)

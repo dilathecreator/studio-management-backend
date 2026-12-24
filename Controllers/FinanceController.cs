@@ -5,7 +5,7 @@ using StudioManagement.Services;
 
 namespace StudioManagement.Controllers;
 
-// Gelir-gider kayıtlarını listeler; kayıt ekleme ve silme isteklerini servise iletir.
+// Gelir-gider kayıtlarını listeler; kayıt ekleme, güncelleme ve silme isteklerini servise iletir.
 [ApiController]
 [Route("api/finance")]
 public class FinanceController(FinanceService service) : ControllerBase
@@ -22,6 +22,12 @@ public class FinanceController(FinanceService service) : ControllerBase
     {
         var entry = service.Create(request);
         return CreatedAtAction(nameof(GetEntries), new { period = entry.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture) }, entry);
+    }
+
+    [HttpPut("updateEntry/{id:int}")]
+    public ActionResult<FinanceEntryDto> Update(int id, FinanceEntryRequest request)
+    {
+        return Ok(service.Update(id, request));
     }
 
     [HttpDelete("deleteEntry/{id:int}")]
