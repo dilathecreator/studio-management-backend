@@ -81,4 +81,33 @@ public class MembersController(
     {
         return Ok(fees.UpdateDue(id, period, request));
     }
+
+    // Bir dönem için bütün üyelerin aidat durumu (Finans sayfası, tek istek).
+    [HttpGet("getDues")]
+    public ActionResult<IReadOnlyList<MemberDueRowDto>> GetDues([FromQuery] string period)
+    {
+        return Ok(fees.GetDuesForPeriod(period));
+    }
+
+    // Üyenin aidat geçmişi.
+    [HttpGet("getMemberDues/{id:int}")]
+    public ActionResult<IReadOnlyList<MembershipDueDto>> GetMemberDues(int id)
+    {
+        return Ok(fees.GetMemberDues(id));
+    }
+
+    // Hatalı aidat kaydını siler.
+    [HttpDelete("deleteMemberDue/{id:int}/{period}")]
+    public IActionResult DeleteDue(int id, string period)
+    {
+        fees.DeleteDue(id, period);
+        return NoContent();
+    }
+
+    // Seçilen ay için eksik aidat kayıtlarını oluşturur: /api/members/createMonthlyDues?period=2026-12
+    [HttpPost("createMonthlyDues")]
+    public ActionResult<CreatedCountDto> CreateMonthlyDues([FromQuery] string period)
+    {
+        return Ok(fees.CreateMonthlyDues(period));
+    }
 }

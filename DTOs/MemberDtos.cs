@@ -20,7 +20,21 @@ public record MembershipDueDto(
     decimal Amount,
     bool IsPaid,
     bool IsRecorded,
+    string Currency,
+    DateOnly? PaidAt = null);
+
+// Finans sayfasındaki liste: bir dönem için her üyenin adı ve aidat durumu (tek istekte).
+public record MemberDueRowDto(
+    int MemberId,
+    string Name,
+    string Period,
+    decimal Amount,
+    bool IsPaid,
+    bool IsRecorded,
+    DateOnly? PaidAt,
     string Currency);
+
+public record CreatedCountDto(string Period, int Created);
 
 public class MemberRequest
 {

@@ -15,9 +15,11 @@ INSERT INTO studio.sessions (id, session_date, start_time, lesson_type_id, room_
     (2, (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul')::date, '18:00', 2, 2, 2),
     (3, (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul')::date + 1, '10:00', 3, 3, 3),
     (4, (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul')::date - 1, '16:00', 1, 1, 4) ON CONFLICT DO NOTHING;
-INSERT INTO studio.membership_dues (member_id, period, amount, is_paid) VALUES
-    (1, to_char(CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM'), 1800, true),
-    (2, to_char(CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM'), 1800, false) ON CONFLICT DO NOTHING;
+INSERT INTO studio.membership_dues (member_id, period, amount, is_paid, paid_at) VALUES
+    (1, to_char(CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM'), 1800, true, (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul')::date),
+    (2, to_char(CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM'), 1800, false, NULL) ON CONFLICT DO NOTHING;
+INSERT INTO studio.session_bookings (session_id, member_id) VALUES
+    (1, 1), (1, 2), (1, 4), (2, 3), (2, 5), (3, 6) ON CONFLICT DO NOTHING;
 INSERT INTO studio.devices (id, name, room_id, quantity) VALUES
     (1, 'Reformer aleti', 1, 6), (2, 'Pilates matı', 2, 20), (3, 'Pilates topu', 2, 10),
     (4, 'Yoga matı', 3, 15), (5, 'Yoga bloğu', 3, 15) ON CONFLICT DO NOTHING;
