@@ -36,6 +36,19 @@ public class TrainerService(IStudioRepository repository)
         return new LookupDto(trainer.Id, trainer.Name);
     }
 
+    // Eğitmenin adını ve saatlik ücretini birlikte günceller.
+    public LookupDto Update(int id, TrainerRequest request)
+    {
+        var trainer = repository.GetTrainer(id) ?? throw new KeyNotFoundException("Eğitmen bulunamadı.");
+        var updated = trainer with
+        {
+            Name = InputRules.Name(request.Name, "Eğitmen adı"),
+            HourlyFee = InputRules.Money(request.HourlyFee, "Saatlik ücret")
+        };
+        repository.UpdateTrainer(updated);
+        return new LookupDto(updated.Id, updated.Name);
+    }
+
     // Kural: dersi olan eğitmen silinemez; önce dersleri başka eğitmene verilmeli veya silinmeli.
     public void Delete(int id)
     {

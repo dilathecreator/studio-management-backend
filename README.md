@@ -159,6 +159,7 @@ kaydeder. Sonraki aylık ücret değişiklikleri kayıtlı dönemleri değiştir
 | Salon cihazları | GET `/api/devices/getDevices?roomId=1`, POST `/api/devices/createDevice`, DELETE `/api/devices/deleteDevice/{id}` | Cihaz var olan bir salona bağlı olmalı |
 | Gelir-gider | GET `/api/finance/getEntries?period=2026-12`, POST `/api/finance/createEntry`, DELETE `/api/finance/deleteEntry/{id}` | Tür `income` veya `expense`; tutar sıfırdan büyük |
 | Giriş ekranı | POST `/api/auth/login` | Doğruysa 200, yanlışsa 401 |
+| Düzenleme | PUT `/api/lesson-types/updateLessonType/{id}`, `/api/rooms/updateRoom/{id}`, `/api/trainers/updateTrainer/{id}`, `/api/devices/updateDevice/{id}`, `/api/finance/updateEntry/{id}` | Ekleme ile aynı kurallar; ders adı yine benzersiz olmalı |
 
 DELETE işlemleri başarılıysa gövdesiz 204 döner. Kural ihlali 400, olmayan kayıt 404'tür.
 
@@ -250,6 +251,7 @@ JSON saat metni SQL `time` alanına çevrilir. Üye ve oturum kimliklerini DB ü
    çalıştırıldığında mevcut kayıtları ezmez. Tarihler ilk seed gününe göredir.
    Şema daha önce yedi tabloyla kurulduysa yalnızca `database/03_devices_finance.sql` çalıştırın.
    Şema dersler sayfasından önce kurulduysa ayrıca `database/04_lesson_types.sql` çalıştırın.
+   Şema düzenleme özelliğinden önce kurulduysa ayrıca `database/05_edit_permissions.sql` çalıştırın.
 2. `studio_backend` için özel bir yönetici oturumunda güçlü bir parola atayın:
    `ALTER ROLE studio_backend PASSWORD '<yalnızca sizin belirlediğiniz parola>';`.
    Gerçek parolayı proje dosyasına veya paylaşılacak SQL'e kaydetmeyin.

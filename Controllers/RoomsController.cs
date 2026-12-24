@@ -4,7 +4,7 @@ using StudioManagement.Services;
 
 namespace StudioManagement.Controllers;
 
-// Salonları listeler; salon ekleme ve silme isteklerini servise iletir.
+// Salonları listeler; salon ekleme, güncelleme ve silme isteklerini servise iletir.
 [ApiController]
 [Route("api/rooms")]
 public class RoomsController(RoomService service) : ControllerBase
@@ -20,6 +20,12 @@ public class RoomsController(RoomService service) : ControllerBase
     {
         var room = service.Create(request);
         return CreatedAtAction(nameof(GetRooms), null, room);
+    }
+
+    [HttpPut("updateRoom/{id:int}")]
+    public ActionResult<LookupDto> Update(int id, RoomRequest request)
+    {
+        return Ok(service.Update(id, request));
     }
 
     [HttpDelete("deleteRoom/{id:int}")]

@@ -4,7 +4,7 @@ using StudioManagement.Services;
 
 namespace StudioManagement.Controllers;
 
-// Eğitmen listesi, saatlik ücret, eğitmen ekleme ve silme isteklerini karşılar.
+// Eğitmen listesi, saatlik ücret, eğitmen ekleme, güncelleme ve silme isteklerini karşılar.
 [ApiController]
 [Route("api/trainers")]
 public class TrainersController(TrainerService service) : ControllerBase
@@ -32,6 +32,13 @@ public class TrainersController(TrainerService service) : ControllerBase
     {
         var trainer = service.Create(request);
         return CreatedAtAction(nameof(GetFee), new { id = trainer.Id }, trainer);
+    }
+
+    // Ad ve saatlik ücret birlikte: {"name":"Ece","hourlyFee":650}
+    [HttpPut("updateTrainer/{id:int}")]
+    public ActionResult<LookupDto> Update(int id, TrainerRequest request)
+    {
+        return Ok(service.Update(id, request));
     }
 
     [HttpDelete("deleteTrainer/{id:int}")]

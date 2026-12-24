@@ -71,6 +71,7 @@ public class MockStudioRepository : IStudioRepository
             return room;
         }
     }
+    public void UpdateRoom(Room room) { lock (gate) rooms[rooms.FindIndex(x => x.Id == room.Id)] = room; }
     public void DeleteRoom(int id) { lock (gate) rooms.RemoveAll(x => x.Id == id); }
     public IReadOnlyList<LessonType> GetLessonTypes() { lock (gate) return lessonTypes.ToArray(); }
     public LessonType AddLessonType(string name)
@@ -81,6 +82,10 @@ public class MockStudioRepository : IStudioRepository
             lessonTypes.Add(lessonType);
             return lessonType;
         }
+    }
+    public void UpdateLessonType(LessonType lessonType)
+    {
+        lock (gate) lessonTypes[lessonTypes.FindIndex(x => x.Id == lessonType.Id)] = lessonType;
     }
     public void DeleteLessonType(int id)
     {
@@ -121,6 +126,7 @@ public class MockStudioRepository : IStudioRepository
             return saved;
         }
     }
+    public void UpdateDevice(Device device) { lock (gate) devices[devices.FindIndex(x => x.Id == device.Id)] = device; }
     public void DeleteDevice(int id) { lock (gate) devices.RemoveAll(x => x.Id == id); }
 
     // Ders programı
@@ -228,6 +234,10 @@ public class MockStudioRepository : IStudioRepository
             financeEntries.Add(saved);
             return saved;
         }
+    }
+    public void UpdateFinanceEntry(FinanceEntry entry)
+    {
+        lock (gate) financeEntries[financeEntries.FindIndex(x => x.Id == entry.Id)] = entry;
     }
     public void DeleteFinanceEntry(int id) { lock (gate) financeEntries.RemoveAll(x => x.Id == id); }
 }

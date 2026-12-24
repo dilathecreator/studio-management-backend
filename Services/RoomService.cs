@@ -4,7 +4,7 @@ using StudioManagement.Repositories;
 
 namespace StudioManagement.Services;
 
-// Salonları listeler, yeni salon ekler ve boş salonları siler.
+// Salonları listeler, ekler, adını değiştirir ve boş salonları siler.
 public class RoomService(IStudioRepository repository)
 {
     public IReadOnlyList<LookupDto> GetRooms()
@@ -18,6 +18,14 @@ public class RoomService(IStudioRepository repository)
     {
         var room = repository.AddRoom(InputRules.Name(request.Name, "Salon adı"));
         return new LookupDto(room.Id, room.Name);
+    }
+
+    public LookupDto Update(int id, RoomRequest request)
+    {
+        var room = repository.GetRooms().FirstOrDefault(x => x.Id == id) ?? throw new KeyNotFoundException("Salon bulunamadı.");
+        var updated = room with { Name = InputRules.Name(request.Name, "Salon adı") };
+        repository.UpdateRoom(updated);
+        return new LookupDto(updated.Id, updated.Name);
     }
 
     // Kural: içinde ders veya cihaz olan salon silinemez; böylece hiçbir kayıt sahipsiz kalmaz.
