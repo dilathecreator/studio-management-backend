@@ -11,8 +11,13 @@ public class MockStudioRepository : IStudioRepository
     private readonly List<Room> rooms = [new(1, "Salon 1"), new(2, "Salon 2"), new(3, "Salon 3")];
     private readonly List<Trainer> trainers = [new(1, "Ece", 600), new(2, "Deniz", 550), new(3, "Ada", 650), new(4, "Can", 500)];
     private readonly List<LessonType> lessonTypes = [new(1, "Reformer"), new(2, "Mat Pilates"), new(3, "Yoga")];
+       // Örnek üyeler: 1 numaralı üye "Zeynep Arslan", 2 numaralı "Elif Kaya" ... şeklinde sırayla.
+    private static readonly string[] SampleMemberNames = [
+        "Zeynep Arslan", "Elif Kaya", "Selin Yıldız", "Merve Demir", "Ayşe Çelik", "Burak Şahin",
+        "Ceren Öztürk", "Emre Koç", "Gizem Kurt", "Mert Özdemir", "İrem Aksoy", "Pınar Doğan"
+    ];
     private readonly List<Member> members = Enumerable.Range(1, 12)
-        .Select(id => new Member(id, $"Örnek Üye {id:00}", 1800)).ToList();
+        .Select(id => new Member(id, SampleMemberNames[id - 1], 1800)).ToList();
     private readonly List<Enrollment> enrollments = Enumerable.Range(1, 12)
         .Select(id => new Enrollment(id, (id - 1) % 3 + 1)).ToList();
     private readonly List<Session> sessions;
