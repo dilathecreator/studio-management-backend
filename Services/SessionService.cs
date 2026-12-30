@@ -95,14 +95,40 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
             throw new ValidationException("Geçerli bir tarih girin (yyyy-MM-dd).");
         if (!TimeOnly.TryParseExact(request.Time, "HH.mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
             throw new ValidationException("Saat HH.mm biçiminde olmalıdır; örnek: 17.00.");
-        if (!repository.GetLessonTypes().Any(x => x.Id == request.LessonTypeId))
-            throw new ValidationException("Seçilen ders türü mevcut değil.");
-        if (!repository.GetRooms().Any(x => x.Id == request.RoomId))
-            throw new ValidationException("Seçilen salon mevcut değil.");
+        var lesson = repository.GetLessonTypes().FirstOrDefault(x => x.Id == request.LessonTypeId)
+            ?? throw new ValidationException("Seçilen ders türü mevcut değil.");
+        var room = repository.GetRooms().FirstOrDefault(x => x.Id == request.RoomId)
+            ?? throw new ValidationException("Seçilen salon mevcut değil.");
+        CheckRoomFitsLesson(room, lesson);
         if (repository.GetTrainer(request.TrainerId) is null)
             throw new ValidationException("Seçilen eğitmen mevcut değil.");
         return new Session(id, request.Date.Value, time, request.LessonTypeId, request.RoomId, request.TrainerId);
     }
+
+    // Ders türleri. Örnek: "Yin Yoga" dersinin türü "yoga"dır.
+    private static readonly string[] LessonKinds = ["reformer", "pilates", "yoga", "meditasyon", "reiki"];
+
+    // Salon–ders uyumu: dersin türü salonun adında geçmiyorsa o salonda oturum açılamaz.
+    // Örnek: "Mat Pilates" yalnızca adında "pilates" geçen salonda açılabilir.
+    // Adında hiçbir tür geçmeyen salon (ör. "Salon 1") genel salondur, her derse açıktır.
+    private void CheckRoomFitsLesson(Room room, LessonType lesson)
+    {
+        var lessonKinds = LessonKinds.Where(kind => NameContains(lesson.Name, kind)).ToArray();
+        var roomHasKind = LessonKinds.Any(kind => NameContains(room.Name, kind));
+        if (lessonKinds.Length == 0 || !roomHasKind || lessonKinds.Any(kind => NameContains(room.Name, kind)))
+            return;
+
+        var suitableRooms = repository.GetRooms()
+            .Where(x => lessonKinds.Any(kind => NameContains(x.Name, kind)))
+            .Select(x => x.Name)
+            .ToArray();
+        var hint = suitableRooms.Length > 0 ? $" Uygun salon: {string.Join(", ", suitableRooms)}." : "";
+        throw new ValidationException($"Hata: {room.Name} salonunda {lesson.Name} oturumu açılamaz.{hint}");
+    }
+
+    // Büyük-küçük harf farkını Türkçe kurallarına göre yok sayar ("PİLATES" = "pilates").
+    private static bool NameContains(string name, string word) =>
+        CultureInfo.GetCultureInfo("tr-TR").CompareInfo.IndexOf(name, word, CompareOptions.IgnoreCase) >= 0;
 
     private SessionDto ToDto(Session session)
     {
